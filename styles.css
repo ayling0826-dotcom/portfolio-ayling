@@ -176,6 +176,7 @@ svg {
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+  margin-right: 20px;
 }
 
 .language-toggle span:first-child,
@@ -545,10 +546,18 @@ svg {
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 1.18 / 1;
-  min-height: 210px;
+  height: 180px;
+  min-height: 180px;
   overflow: hidden;
   background: #171a24;
+}
+
+.project-thumb-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
 }
 
 .card-body {
@@ -1001,9 +1010,7 @@ svg {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .thumb {
-    min-height: 250px;
-  }
+  .thumb { height: 180px; min-height: 180px; }
 
   .link-panels {
     grid-template-columns: 1fr;
@@ -1191,9 +1198,7 @@ svg {
     grid-template-columns: 1fr;
   }
 
-  .thumb {
-    min-height: 260px;
-  }
+  .thumb { height: 180px; min-height: 180px; }
 
   .info-panel {
     padding: 28px;
@@ -1251,9 +1256,7 @@ svg {
     gap: 12px;
   }
 
-  .thumb {
-    min-height: 222px;
-  }
+  .thumb { height: 180px; min-height: 180px; }
 
   .card-body {
     padding: 18px;
