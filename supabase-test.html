@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Supabase 连接测试 - Ayling</title>
+    <style>
+      :root { color-scheme: dark; font-family: Inter, "Noto Sans SC", sans-serif; }
+      body { margin: 0; min-width: 320px; background: #0b0c13; color: #f4f2ff; }
+      main { width: min(920px, calc(100% - 32px)); margin: 0 auto; padding: 56px 0; }
+      h1 { margin: 0 0 10px; font-size: clamp(30px, 5vw, 52px); }
+      p { color: #aaa8ba; line-height: 1.7; }
+      .summary { margin: 28px 0; padding: 18px; border: 1px solid #282a3a; border-radius: 8px; background: #141521; }
+      .status { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+      .status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #8d5cff; }
+      .status.is-error::before { background: #ff6b7d; }
+      .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .check { min-width: 0; padding: 18px; border: 1px solid #282a3a; border-radius: 8px; background: #11121c; }
+      .check h2 { margin: 0 0 8px; font-size: 18px; }
+      .check small { color: #a8a5b8; }
+      pre { overflow: auto; max-height: 320px; margin: 14px 0 0; padding: 12px; border-radius: 6px; background: #090a10; color: #d9d2ff; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+      @media (max-width: 640px) { .checks { grid-template-columns: 1fr; } main { padding: 32px 0; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Supabase 连接测试</h1>
+      <p>这是临时的只读测试页，不会新增、修改或删除数据库数据。</p>
+      <section class="summary">
+        <div id="connection-status" class="status">正在连接 Supabase...</div>
+        <p id="connection-message">正在检查前端客户端和 RLS 读取权限。</p>
+      </section>
+      <section class="checks">
+        <article class="check">
+          <h2>Projects</h2>
+          <small id="projects-status">等待测试</small>
+          <pre id="projects-result">尚未读取</pre>
+        </article>
+        <article class="check">
+          <h2>Articles</h2>
+          <small id="articles-status">等待测试</small>
+          <pre id="articles-result">尚未读取</pre>
+        </article>
+      </section>
+    </main>
+    <script src="./supabase-config.js"></script>
+    <script type="module">
+      import { readArticles, readProjects } from "./supabase-client.js";
+
+      const $ = (selector) => document.querySelector(selector);
+      const formatError = (error) => JSON.stringify({
+        message: error?.message || "Unknown error",
+        details: error?.details || null,
+        hint: error?.hint || null,
+        code: error?.code || null,
+      }, null, 2);
+      const formatRows = (rows) => JSON.stringify({ count: rows.length, rows }, null, 2);
+
+      async function runCheck(label, read, statusSelector, resultSelector) {
+        try {
+          const { data, error } = await read();
+          if (error) throw error;
+          $(statusSelector).textContent = `读取成功：${data.length} 条（最多展示 5 条）`;
+          $(resultSelector).textContent = formatRows(data);
+          return true;
+        } catch (error) {
+          $(statusSelector).textContent = `${label} 读取失败`;
+          $(resultSelector).textContent = formatError(error);
+          return false;
+        }
+      }
+
+      const results = await Promise.all([
+        runCheck("Projects", readProjects, "#projects-status", "#projects-result"),
+        runCheck("Articles", readArticles, "#articles-status", "#articles-result"),
+      ]);
+      const success = results.every(Boolean);
+      $("#connection-status").textContent = success ? "Supabase 连接和只读测试通过" : "Supabase 连接成功，但表读取未全部通过";
+      $("#connection-status").classList.toggle("is-error", !success);
+      $("#connection-message").textContent = success
+        ? "前端客户端可以读取当前公开数据，下一步可以接入首页作品列表。"
+        : "请根据下方错误信息检查表名、字段或 RLS 策略。";
+    </script>
+  </body>
+</html>
