@@ -3,29 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ayling 内容管理后台</title>
+    <title>Ayling CMS</title>
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./admin.css" />
   </head>
   <body class="admin-page">
-    <div class="admin-shell">
-      <header class="admin-header"><a class="brand" href="./index.html">Ayling<span aria-hidden="true">*</span></a><div><span class="admin-label">CONTENT ADMIN</span><a class="admin-preview" href="./index.html" target="_blank" rel="noreferrer">打开网站 ↗</a></div></header>
+    <div id="login-view" class="admin-login-view">
+      <form id="login-form" class="login-card">
+        <p class="admin-overline">AYLING CMS</p>
+        <h1>内容管理后台</h1>
+        <p>使用 Supabase Auth 登录，仅管理员可以管理内容。</p>
+        <label>邮箱<input id="login-email" type="email" autocomplete="email" required /></label>
+        <label>密码<input id="login-password" type="password" autocomplete="current-password" required /></label>
+        <button class="admin-primary" type="submit">登录后台</button>
+        <p id="login-message" class="admin-message" role="alert"></p>
+      </form>
+    </div>
+
+    <div id="cms-view" class="admin-shell" hidden>
+      <header class="admin-header"><a class="brand" href="./index.html">Ayling<span aria-hidden="true">*</span></a><div class="admin-header-actions"><span id="admin-email"></span><button id="logout-button" class="admin-ghost" type="button">退出登录</button><a class="admin-preview" href="./index.html" target="_blank" rel="noreferrer">打开网站 ↗</a></div></header>
       <main class="admin-main">
-        <aside class="admin-sidebar"><div class="admin-side-heading"><div><span class="admin-overline">PROJECTS</span><h1>项目管理</h1></div><button id="new-project" class="admin-primary" type="button">+ 新建项目</button></div><p class="admin-help">项目数据保存在当前浏览器，可导出 JSON 备份或迁移。</p><div id="project-list" class="project-list"></div><div class="admin-tools"><button id="export-data" type="button">导出数据</button><label for="import-data">导入数据</label><input id="import-data" type="file" accept="application/json" /></div></aside>
-        <section class="admin-editor"><div class="editor-heading"><div><span class="admin-overline">PROJECT DETAIL</span><h2 id="editor-title">编辑项目</h2></div><div class="editor-actions"><a id="preview-project" class="admin-secondary" href="./project-detail.html?project=intertex-saudi" target="_blank" rel="noreferrer">预览详情</a><button id="delete-project" class="admin-danger" type="button">删除</button></div></div><form id="project-form" class="project-form">
-          <div class="form-grid"><label>项目名称<input id="field-title" required /></label><label>URL 标识<input id="field-slug" required pattern="[a-z0-9-]+" /><small>只用小写字母、数字和短横线</small></label><label>项目副标题<input id="field-subtitle" /></label><label>项目周期<input id="field-period" placeholder="2024.01 - 2024.04" /></label><label>角色<input id="field-role" placeholder="UI设计师" /></label><label>发布状态<select id="field-status"><option value="published">已发布</option><option value="draft">草稿</option></select></label></div>
-          <label>项目标签<input id="field-tags" placeholder="Web Design, UX Design, International Exhibition" /><small>多个标签用英文逗号分隔</small></label>
-          <label>项目摘要<textarea id="field-summary" rows="3"></textarea></label>
-          <div class="form-divider">项目详情内容</div>
-          <label>项目概述<textarea id="field-overview" rows="4"></textarea></label><label>设计目标<textarea id="field-goals" rows="4"></textarea></label><label>调研与分析<textarea id="field-research" rows="4"></textarea></label><label>设计难点与解决方案<textarea id="field-challenge" rows="4"></textarea></label><label>项目成果<textarea id="field-results" rows="4"></textarea></label>
-          <div class="form-divider">项目图片</div>
-          <label>信息架构图片<input id="field-architecture-image" type="file" accept="image/*" /><small>上传后会替换详情页中的信息架构占位图。</small><div id="preview-architecture-image" class="upload-preview"></div><button class="clear-upload" type="button" data-clear-upload="architectureImage">清除已上传图片</button></label>
-          <label>低保真原型图片<input id="field-lowfi-images" type="file" accept="image/*" multiple /><small>可一次选择多张图片，上传后会替换低保真占位图。</small><div id="preview-lowfi-images" class="upload-preview upload-preview-grid"></div><button class="clear-upload" type="button" data-clear-upload="lowFiImages">清除已上传图片</button></label>
-          <label>高保真 UI 图片<input id="field-highfi-images" type="file" accept="image/*" multiple /><small>可上传桌面端、移动端或多张界面展示图。</small><div id="preview-highfi-images" class="upload-preview upload-preview-grid"></div><button class="clear-upload" type="button" data-clear-upload="highFiImages">清除已上传图片</button></label>
-          <div class="form-footer"><span id="save-status" role="status"></span><button class="admin-primary" type="submit">保存项目</button></div>
-        </form></section>
+        <aside class="admin-sidebar"><p class="admin-overline">CONTENT ADMIN</p><nav class="admin-nav" aria-label="后台导航"><button class="is-active" type="button" data-view="dashboard">Dashboard</button><button type="button" data-view="projects">Projects 作品</button><button type="button" data-view="knowledge">Knowledge 知识</button><button type="button" data-view="resources">Resources 资源</button></nav><p class="admin-help">前台只读取已发布内容。图片文件保存在 Supabase Storage，数据库只保存图片 URL。</p></aside>
+        <section class="admin-content">
+          <div id="global-message" class="admin-message" role="status"></div>
+          <section class="cms-view is-visible" data-panel="dashboard"><div class="cms-heading"><div><p class="admin-overline">OVERVIEW</p><h1>Dashboard</h1><p>快速查看内容资产状态。</p></div><button class="admin-primary" type="button" data-create="project">+ 新增作品</button></div><div id="dashboard-stats" class="stat-grid"></div><div class="recent-panel"><div class="panel-heading"><h2>最近更新</h2><span>来自 Projects 和 Articles</span></div><div id="recent-list" class="recent-list"></div></div></section>
+          <section class="cms-view" data-panel="projects"><div class="cms-heading"><div><p class="admin-overline">PROJECTS</p><h1>作品管理</h1><p>新增、编辑和发布作品内容。</p></div><button class="admin-primary" type="button" data-create="project">+ 新增作品</button></div><div class="toolbar"><input id="project-search" placeholder="搜索作品标题或 slug" /><select id="project-status-filter"><option value="">全部状态</option><option value="draft">草稿</option><option value="published">已发布</option><option value="archived">已下线</option></select></div><div id="project-list" class="content-list"></div></section>
+          <section class="cms-view" data-panel="knowledge"><div class="cms-heading"><div><p class="admin-overline">KNOWLEDGE</p><h1>知识文章</h1><p>使用 Markdown 编写设计思考和方法论文章。</p></div><button class="admin-primary" type="button" data-create="knowledge">+ 新增文章</button></div><div class="toolbar"><input id="knowledge-search" placeholder="搜索知识文章" /><select id="knowledge-status-filter"><option value="">全部状态</option><option value="draft">草稿</option><option value="published">已发布</option><option value="archived">已下线</option></select></div><div id="knowledge-list" class="content-list"></div></section>
+          <section class="cms-view" data-panel="resources"><div class="cms-heading"><div><p class="admin-overline">RESOURCES</p><h1>设计资源</h1><p>管理工具、网站、插件和学习资源。</p></div><button class="admin-primary" type="button" data-create="resource">+ 新增资源</button></div><div class="toolbar"><input id="resource-search" placeholder="搜索资源标题" /><select id="resource-status-filter"><option value="">全部状态</option><option value="draft">草稿</option><option value="published">已发布</option><option value="archived">已下线</option></select></div><div id="resource-list" class="content-list"></div></section>
+          <section id="editor-panel" class="editor-panel" hidden><div class="editor-heading"><div><p id="editor-overline" class="admin-overline">EDITOR</p><h2 id="editor-title">编辑内容</h2></div><button id="close-editor" class="admin-ghost" type="button">返回列表</button></div><form id="content-form"><input id="field-id" type="hidden" /><input id="field-kind" type="hidden" /><div class="form-grid"><label>中文标题<input id="field-title" required /></label><label>英文标题<input id="field-title-en" /></label><label>URL 标识<input id="field-slug" pattern="[a-z0-9-]+" required /><small>只用小写字母、数字和短横线</small></label><label>状态<select id="field-status"><option value="draft">草稿</option><option value="published">已发布</option><option value="archived">已下线</option></select></label><label>标签<input id="field-tags" placeholder="UI Design, Workflow" /><small>多个标签用英文逗号分隔</small></label><label>排序<input id="field-sort-order" type="number" value="0" /></label></div><label>摘要<textarea id="field-summary" rows="3" required></textarea></label>
+            <div id="project-fields" hidden><div class="form-grid"><label>项目分类<input id="field-category" placeholder="Web Design" /></label><label>项目周期<input id="field-project-date" placeholder="2024.01 - 2024.04" /></label><label>角色<input id="field-role" placeholder="UI设计师" /></label><label>项目类型<select id="field-project-type"><option value="commercial">商业项目</option><option value="personal">个人项目</option><option value="practice">练习项目</option></select></label><label>工具<input id="field-tools" placeholder="Figma, Photoshop" /></label><label>首页精选<select id="field-featured"><option value="false">否</option><option value="true">是</option></select></label></div><label>封面图片 URL<input id="field-cover-image" /><input id="cover-upload" type="file" accept="image/*" data-upload-target="field-cover-image" data-upload-folder="projects" /><small>选择图片后自动上传到 portfolio-assets/projects。</small></label><label>封面替代文本<input id="field-cover-alt" /></label><div class="block-editor"><div class="section-label"><strong>项目详情模块</strong><button id="add-block" class="admin-secondary" type="button">+ 添加模块</button></div><div id="blocks-list"></div></div></div>
+            <div id="article-fields" hidden><label>文章封面 URL<input id="field-article-cover" /><input id="article-cover-upload" type="file" accept="image/*" data-upload-target="field-article-cover" data-upload-folder="articles" /><small>选择图片后自动上传到 portfolio-assets/articles。</small></label><div id="knowledge-fields" hidden><label>Markdown 正文<textarea id="field-content" class="markdown-input" rows="16" placeholder="# 文章标题&#10;&#10;在这里编写 Markdown 正文。"></textarea></label><div class="markdown-preview"><strong>Markdown 预览</strong><div id="markdown-preview-content"></div></div></div><div id="resource-fields" hidden><div class="form-grid"><label>资源类型<input id="field-resource-type" placeholder="Design Tool" /></label><label>资源来源<input id="field-resource-source" /></label><label>是否免费<select id="field-is-free"><option value="true">免费</option><option value="false">付费</option></select></label><label>可用状态<input id="field-availability" placeholder="可访问" /></label></div><label>资源链接<input id="field-resource-url" type="url" /></label><label>个人推荐理由<textarea id="field-recommendation" rows="4"></textarea></label></div></div>
+            <div class="form-footer"><span id="save-status" class="admin-message" role="status"></span><button id="delete-content" class="admin-danger" type="button">删除</button><button class="admin-primary" type="submit">保存内容</button></div>
+          </form></section>
+        </section>
       </main>
     </div>
-    <script src="./admin.js"></script>
+    <script src="./supabase-config.js"></script><script type="module" src="./admin.js"></script>
   </body>
 </html>

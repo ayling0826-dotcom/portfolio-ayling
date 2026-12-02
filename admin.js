@@ -1,181 +1,317 @@
-const STORAGE_KEY = "ayling-projects";
-
-const seedProjects = [
-  ["intertex-saudi", "Intertex Saudi", "沙特国际纺织展官方网站", "Web Design, UX Design, International Exhibition", "为沙特国际纺织展打造专业、国际化的官方品牌网站，助力全球纺织产业的交流与合作。"],
-  ["homeshow-vietnam", "HomeShow Vietnam", "越南家居展览数字体验", "Web Design, UX Design, Exhibition Experience", "通过清晰的展会信息结构，帮助用户更快了解展览内容与参展方式。"],
-  ["smart-home-app", "Smart Home App", "让家居控制更简单的移动体验", "Mobile App, UI Design, Smart Home", "通过轻量的信息层级与状态反馈，让家庭设备控制变得更直观。"],
-  ["fitness-health-app", "Fitness & Health App", "帮助用户坚持健康生活的数字产品", "Mobile App, UX Design, Health Product", "将运动、健康数据和日常目标整合到更容易坚持的体验中。"],
-  ["future-pay", "Future Pay", "面向下一代用户的支付产品体验", "Mobile App, Fintech, Product Design", "让复杂的支付信息更清楚，让用户更安心地完成每一次操作。"],
-  ["3d-icon-set", "3D Icon Set", "一套轻盈、柔和的三维视觉图标", "3D Design, Visual Design, Icon System", "用统一的光影和材质建立一套可延展的三维图标语言。"],
-  ["brand-identity", "Brand Identity Design", "为数字工作室建立可延展的品牌识别", "Brand Design, Visual Identity, Art Direction", "用克制的视觉系统建立更有辨识度的数字工作室品牌。"],
-  ["motion-exploration", "Motion Exploration", "探索光线、曲线与界面动效的关系", "Motion Design, Animation, Visual Study", "研究曲线、光线与节奏如何帮助界面表达状态和情绪。"],
-].map(([slug, title, subtitle, tags, summary]) => ({ slug, title, subtitle, tags, summary, period: "2024.01 - 2024.04", role: "UI设计师", overview: summary, goals: "提升官网的专业性与国际化形象，优化用户体验，促进更多用户完成关键行动。", research: "我们通过用户访谈、竞品分析与数据研究，总结出用户需求与业务目标。", challenge: "将复杂的信息结构转化为更容易理解和行动的页面体验。", results: "通过优化信息架构与视觉表现，实现更高的用户参与度与转化率。", status: "published" }));
+import {
+  deleteArticle,
+  deleteProject,
+  getCurrentSession,
+  listArticles,
+  listProjects,
+  requireAdmin,
+  saveArticle,
+  saveProject,
+  signIn,
+  signOut,
+  uploadAsset,
+} from "./cms-client.js";
 
 const $ = (selector) => document.querySelector(selector);
-const list = $("#project-list");
-const form = $("#project-form");
-let projects = loadProjects();
-let activeSlug = projects[0]?.slug;
-const clearedUploads = new Set();
-const uploadFields = {
-  architectureImage: { input: "#field-architecture-image", preview: "#preview-architecture-image", multiple: false },
-  lowFiImages: { input: "#field-lowfi-images", preview: "#preview-lowfi-images", multiple: true },
-  highFiImages: { input: "#field-highfi-images", preview: "#preview-highfi-images", multiple: true },
-};
+const state = { projects: [], knowledge: [], resources: [], editing: null };
 
-function loadProjects() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Array.isArray(stored) && stored.length ? stored : seedProjects;
-  } catch {
-    return seedProjects;
-  }
+const escapeHtml = (value = "") => String(value).replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
+const splitList = (value) => value.split(",").map((item) => item.trim()).filter(Boolean);
+const newId = () => `block-${crypto.randomUUID()}`;
+const statusText = { draft: "草稿", published: "已发布", archived: "已下线" };
+
+function showMessage(message, target = "#global-message") {
+  $(target).textContent = message || "";
 }
 
-function saveProjects() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+function errorMessage(error) {
+  return error?.message || error?.details || "操作失败，请稍后重试。";
 }
 
-function renderList() {
-  list.innerHTML = projects.map((project) => `<button type="button" class="${project.slug === activeSlug ? "is-active" : ""}" data-project-slug="${project.slug}"><strong>${project.title}</strong><span>${project.status === "draft" ? "草稿" : "已发布"} · ${project.slug}</span></button>`).join("");
-  list.querySelectorAll("[data-project-slug]").forEach((button) => button.addEventListener("click", () => selectProject(button.dataset.projectSlug)));
+function toggleAuthView(isAuthenticated) {
+  $("#login-view").hidden = isAuthenticated;
+  $("#cms-view").hidden = !isAuthenticated;
 }
 
-function selectProject(slug) {
-  activeSlug = slug;
-  const project = projects.find((item) => item.slug === slug);
-  if (!project) return;
-  $("#editor-title").textContent = `编辑：${project.title}`;
-  ["title", "slug", "subtitle", "period", "role", "status", "tags", "summary", "overview", "goals", "research", "challenge", "results"].forEach((field) => {
-    $(`#field-${field}`).value = Array.isArray(project[field]) ? project[field].join(", ") : project[field] || "";
+function statusBadge(status) {
+  const className = status === "draft" ? "is-draft" : status === "archived" ? "is-archived" : "";
+  return `<span class="status-badge ${className}">${statusText[status] || status || "草稿"}</span>`;
+}
+
+function formatDate(value) {
+  if (!value) return "未记录时间";
+  return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium" }).format(new Date(value));
+}
+
+function renderRows(selector, rows, kind, search = "", status = "") {
+  const query = search.trim().toLowerCase();
+  const filtered = rows.filter((item) => {
+    const matchesSearch = !query || `${item.title} ${item.title_en || ""} ${item.slug}`.toLowerCase().includes(query);
+    return matchesSearch && (!status || item.status === status);
   });
-  $("#preview-project").href = `./project-detail.html?project=${encodeURIComponent(project.slug)}`;
-  $("#save-status").textContent = "";
-  clearedUploads.clear();
-  Object.entries(uploadFields).forEach(([field, config]) => renderUploadPreview(config.preview, project[field] || (config.multiple ? [] : "")));
-  renderList();
+  $(selector).innerHTML = filtered.length ? filtered.map((item) => `<article class="content-row"><div><h3>${escapeHtml(item.title)}${statusBadge(item.status)}</h3><p>${escapeHtml(item.slug)} · 更新于 ${formatDate(item.updated_at || item.created_at)}</p></div><div class="row-actions"><button class="admin-secondary" type="button" data-edit-kind="${kind}" data-edit-id="${item.id}">编辑</button><button class="admin-danger" type="button" data-delete-kind="${kind}" data-delete-id="${item.id}">删除</button></div></article>`).join("") : `<p class="admin-message">暂无内容。可以点击右上角新增。</p>`;
 }
 
-function renderUploadPreview(selector, sources) {
-  const preview = $(selector);
-  const items = Array.isArray(sources) ? sources : sources ? [sources] : [];
-  preview.innerHTML = items.map((source) => `<img src="${source}" alt="已上传图片预览" />`).join("");
+function renderLists() {
+  renderRows("#project-list", state.projects, "project", $("#project-search").value, $("#project-status-filter").value);
+  renderRows("#knowledge-list", state.knowledge, "knowledge", $("#knowledge-search").value, $("#knowledge-status-filter").value);
+  renderRows("#resource-list", state.resources, "resource", $("#resource-search").value, $("#resource-status-filter").value);
 }
 
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
+function renderDashboard() {
+  const all = [...state.projects, ...state.knowledge, ...state.resources];
+  const published = all.filter((item) => item.status === "published").length;
+  const drafts = all.filter((item) => item.status === "draft").length;
+  $("#dashboard-stats").innerHTML = [
+    ["作品总数", state.projects.length],
+    ["知识文章", state.knowledge.length],
+    ["资源总数", state.resources.length],
+    ["已发布 / 草稿", `${published} / ${drafts}`],
+  ].map(([label, value]) => `<article class="stat-card"><span>${label}</span><strong>${value}</strong></article>`).join("");
+  const recent = all.filter((item) => item.updated_at || item.created_at).sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at)).slice(0, 6);
+  $("#recent-list").innerHTML = recent.length ? recent.map((item) => `<div class="recent-item"><div><strong>${escapeHtml(item.title)}</strong><span>${item.category === "knowledge" ? "知识文章" : item.category === "resource" ? "资源" : "作品"} · ${formatDate(item.updated_at || item.created_at)}</span></div>${statusBadge(item.status)}</div>`).join("") : `<p class="admin-message">暂无更新记录。</p>`;
+}
+
+async function reloadData() {
+  const [projects, knowledge, resources] = await Promise.all([listProjects(), listArticles("knowledge"), listArticles("resource")]);
+  state.projects = projects;
+  state.knowledge = knowledge;
+  state.resources = resources;
+  renderDashboard();
+  renderLists();
+}
+
+function setPanel(name) {
+  document.querySelectorAll("[data-panel]").forEach((panel) => panel.classList.toggle("is-visible", panel.dataset.panel === name));
+  document.querySelectorAll("[data-view]").forEach((button) => button.classList.toggle("is-active", button.dataset.view === name));
+  $("#editor-panel").hidden = true;
+}
+
+function value(selector, fallback = "") {
+  return $(selector).value || fallback;
+}
+
+function setValue(selector, next = "") {
+  $(selector).value = next ?? "";
+}
+
+function resetEditor(kind, item = {}) {
+  state.editing = { kind, id: item.id || null };
+  setPanel(kind === "project" ? "projects" : kind === "knowledge" ? "knowledge" : "resources");
+  $("#editor-panel").hidden = false;
+  $("#editor-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("#editor-overline").textContent = kind === "project" ? "PROJECT EDITOR" : kind === "knowledge" ? "KNOWLEDGE EDITOR" : "RESOURCE EDITOR";
+  $("#editor-title").textContent = item.id ? `编辑：${item.title}` : `新增${kind === "project" ? "作品" : kind === "knowledge" ? "知识文章" : "资源"}`;
+  setValue("#field-id", item.id);
+  setValue("#field-kind", kind);
+  setValue("#field-title", item.title);
+  setValue("#field-title-en", item.title_en);
+  setValue("#field-slug", item.slug);
+  setValue("#field-status", item.status || "draft");
+  setValue("#field-tags", Array.isArray(item.tags) ? item.tags.join(", ") : item.tags);
+  setValue("#field-sort-order", item.sort_order ?? 0);
+  setValue("#field-summary", item.summary);
+  $("#project-fields").hidden = kind !== "project";
+  $("#article-fields").hidden = kind === "project";
+  $("#knowledge-fields").hidden = kind !== "knowledge";
+  $("#resource-fields").hidden = kind !== "resource";
+  if (kind === "project") {
+    setValue("#field-category", item.category);
+    setValue("#field-project-date", item.project_date);
+    setValue("#field-role", item.role);
+    setValue("#field-project-type", item.project_type || "commercial");
+    setValue("#field-tools", Array.isArray(item.tools) ? item.tools.join(", ") : item.tools);
+    setValue("#field-featured", String(Boolean(item.is_featured)));
+    setValue("#field-cover-image", item.cover_image);
+    setValue("#field-cover-alt", item.cover_alt);
+    renderBlocks(Array.isArray(item.content) ? item.content : []);
+  } else {
+    setValue("#field-article-cover", item.cover_image);
+    if (kind === "knowledge") setValue("#field-content", item.content);
+    if (kind === "resource") {
+      setValue("#field-resource-type", item.resource_type);
+      setValue("#field-resource-source", item.resource_source);
+      setValue("#field-is-free", String(item.is_free !== false));
+      setValue("#field-availability", item.availability);
+      setValue("#field-resource-url", item.resource_url);
+      setValue("#field-recommendation", item.recommendation);
+    }
+    renderMarkdownPreview();
+  }
+  $("#delete-content").hidden = !item.id;
+  showMessage("", "#save-status");
+}
+
+function renderBlocks(blocks) {
+  $("#blocks-list").innerHTML = blocks.map((block) => blockHtml(block)).join("");
+}
+
+function blockHtml(block = {}) {
+  const type = block.type || "text";
+  const imageValue = type === "gallery" ? (block.images || []).map((image) => image.url || "").join("\n") : block.url || "";
+  return `<div class="block-row" draggable="true" data-block-id="${escapeHtml(block.id || newId())}"><div class="block-toolbar"><select data-field="type"><option value="text" ${type === "text" ? "selected" : ""}>文本</option><option value="image" ${type === "image" ? "selected" : ""}>单张图片</option><option value="gallery" ${type === "gallery" ? "selected" : ""}>图片组</option><option value="video" ${type === "video" ? "selected" : ""}>视频</option><option value="metrics" ${type === "metrics" ? "selected" : ""}>数据</option><option value="quote" ${type === "quote" ? "selected" : ""}>引用</option></select><div class="block-actions"><button type="button" data-move-block="up">上移</button><button type="button" data-move-block="down">下移</button><button class="remove-block" type="button" data-remove-block>删除</button></div></div><label>模块标题<input data-field="title" value="${escapeHtml(block.title)}" /></label><label>模块内容<textarea data-field="content">${escapeHtml(block.content)}</textarea></label><label>图片 URL（图片组每行一个）<input data-field="url" value="${escapeHtml(imageValue)}" /></label><input type="file" accept="image/*" ${type === "gallery" ? "multiple" : ""} data-block-upload /></div>`;
+}
+
+function readBlocks() {
+  return [...document.querySelectorAll(".block-row")].map((row) => {
+    const type = row.querySelector('[data-field="type"]').value;
+    const title = row.querySelector('[data-field="title"]').value.trim();
+    const content = row.querySelector('[data-field="content"]').value.trim();
+    const rawUrls = row.querySelector('[data-field="url"]').value.split("\n").map((url) => url.trim()).filter(Boolean);
+    const block = { id: row.dataset.blockId, type, title, content };
+    if (type === "gallery") block.images = rawUrls.map((url) => ({ url, alt: title }));
+    else if (rawUrls[0]) block.url = rawUrls[0];
+    return block;
   });
 }
 
-async function collectUploads(project) {
-  const uploads = {};
-  for (const [field, config] of Object.entries(uploadFields)) {
-    const files = [...$(config.input).files];
-    if (files.length) uploads[field] = config.multiple ? await Promise.all(files.map(fileToDataUrl)) : await fileToDataUrl(files[0]);
-    else if (clearedUploads.has(field)) uploads[field] = config.multiple ? [] : "";
-    else uploads[field] = project[field] || (config.multiple ? [] : "");
-  }
-  return uploads;
+function renderMarkdownPreview() {
+  const source = value("#field-content");
+  const html = escapeHtml(source).replace(/^### (.*)$/gm, "<h3>$1</h3>").replace(/^## (.*)$/gm, "<h2>$1</h2>").replace(/^# (.*)$/gm, "<h1>$1</h1>").replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br />");
+  $("#markdown-preview-content").innerHTML = source ? `<p>${html}</p>` : "<span>输入 Markdown 后这里会显示预览。</span>";
+}
+
+function currentItem() {
+  const source = state.editing.kind === "project" ? state.projects : state.editing.kind === "knowledge" ? state.knowledge : state.resources;
+  return source.find((item) => item.id === state.editing.id) || {};
 }
 
 function readForm() {
-  const value = (field) => $(`#field-${field}`).value.trim();
-  return {
-    slug: value("slug"), title: value("title"), subtitle: value("subtitle"), period: value("period"), role: value("role"), status: value("status"),
-    tags: value("tags").split(",").map((item) => item.trim()).filter(Boolean), summary: value("summary"), overview: value("overview"), goals: value("goals"), research: value("research"), challenge: value("challenge"), results: value("results"),
-  };
+  const kind = state.editing.kind;
+  const common = { title: value("#field-title").trim(), title_en: value("#field-title-en").trim(), slug: value("#field-slug").trim(), tags: splitList(value("#field-tags")), summary: value("#field-summary").trim(), status: value("#field-status"), sort_order: Number(value("#field-sort-order", 0)) || 0 };
+  if (state.editing.id) common.id = state.editing.id;
+  if (kind === "project") return { ...common, category: value("#field-category").trim(), project_date: value("#field-project-date").trim(), role: value("#field-role").trim(), project_type: value("#field-project-type"), tools: splitList(value("#field-tools")), is_featured: value("#field-featured") === "true", cover_image: value("#field-cover-image").trim(), cover_alt: value("#field-cover-alt").trim(), content: readBlocks() };
+  const article = { ...common, category: kind, cover_image: value("#field-article-cover").trim() };
+  if (kind === "knowledge") article.content = value("#field-content");
+  if (kind === "resource") Object.assign(article, { resource_type: value("#field-resource-type").trim(), resource_source: value("#field-resource-source").trim(), is_free: value("#field-is-free") === "true", availability: value("#field-availability").trim(), resource_url: value("#field-resource-url").trim(), recommendation: value("#field-recommendation").trim() });
+  return article;
 }
 
-form.addEventListener("submit", async (event) => {
+async function saveCurrent(event) {
   event.preventDefault();
-  const nextProject = readForm();
-  if (!nextProject.slug || !nextProject.title) return;
-  const duplicate = projects.some((project) => project.slug === nextProject.slug && project.slug !== activeSlug);
-  if (duplicate) return;
-  const currentProject = projects.find((project) => project.slug === activeSlug) || {};
-  Object.assign(nextProject, await collectUploads(currentProject));
-  const index = projects.findIndex((project) => project.slug === activeSlug);
-  if (index === -1) projects.push(nextProject);
-  else projects[index] = nextProject;
-  activeSlug = nextProject.slug;
+  const payload = readForm();
+  if (!payload.title || !payload.slug || !payload.summary) return showMessage("标题、slug 和摘要不能为空。", "#save-status");
+  showMessage("正在保存…", "#save-status");
   try {
-    saveProjects();
-  } catch {
-    $("#save-status").textContent = "保存失败：图片过大，请压缩后再上传";
-    return;
+    const saved = state.editing.kind === "project" ? await saveProject(payload) : await saveArticle(payload);
+    await reloadData();
+    resetEditor(state.editing.kind, saved);
+    showMessage("保存成功。", "#save-status");
+  } catch (error) {
+    showMessage(errorMessage(error), "#save-status");
   }
-  renderList();
-  selectProject(activeSlug);
-  $("#save-status").textContent = "已保存到当前浏览器";
-});
+}
 
-Object.entries(uploadFields).forEach(([field, config]) => {
-  $(config.input).addEventListener("change", async () => {
-    const files = [...$(config.input).files];
-    if (!files.length) return;
-    clearedUploads.delete(field);
-    const sources = config.multiple ? await Promise.all(files.map(fileToDataUrl)) : await fileToDataUrl(files[0]);
-    renderUploadPreview(config.preview, sources);
-  });
-});
+async function removeContent(kind, id) {
+  if (!id || !window.confirm("确认删除这条内容吗？删除后无法从后台恢复。")) return;
+  try {
+    if (kind === "project") await deleteProject(id);
+    else await deleteArticle(id);
+    await reloadData();
+    $("#editor-panel").hidden = true;
+    showMessage("内容已删除。", "#global-message");
+  } catch (error) {
+    showMessage(errorMessage(error));
+  }
+}
 
-document.querySelectorAll("[data-clear-upload]").forEach((button) => {
-  button.addEventListener("click", () => {
-    const field = button.dataset.clearUpload;
-    const config = uploadFields[field];
-    if (!config) return;
-    $(config.input).value = "";
-    clearedUploads.add(field);
-    renderUploadPreview(config.preview, config.multiple ? [] : "");
-  });
-});
-
-$("#new-project").addEventListener("click", () => {
-  const fresh = { slug: `new-project-${Date.now()}`, title: "新项目", subtitle: "项目副标题", tags: ["Web Design"], summary: "", period: "", role: "", overview: "", goals: "", research: "", challenge: "", results: "", status: "draft" };
-  projects.push(fresh);
-  activeSlug = fresh.slug;
-  renderList();
-  selectProject(activeSlug);
-});
-
-$("#delete-project").addEventListener("click", () => {
-  if (projects.length === 1) return;
-  projects = projects.filter((project) => project.slug !== activeSlug);
-  activeSlug = projects[0].slug;
-  saveProjects();
-  renderList();
-  selectProject(activeSlug);
-});
-
-$("#export-data").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(projects, null, 2)], { type: "application/json" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = "ayling-projects.json";
-  link.click();
-  URL.revokeObjectURL(link.href);
-});
-
-$("#import-data").addEventListener("change", async (event) => {
-  const file = event.target.files[0];
+async function handleUpload(input) {
+  const file = input.files[0];
   if (!file) return;
   try {
-    const imported = JSON.parse(await file.text());
-    if (!Array.isArray(imported) || !imported.length) throw new Error("Invalid data");
-    projects = imported;
-    activeSlug = projects[0].slug;
-    saveProjects();
-    renderList();
-    selectProject(activeSlug);
-  } catch {
-    $("#save-status").textContent = "导入失败，请检查 JSON 文件";
+    const folder = input.dataset.uploadFolder;
+    const url = await uploadAsset(file, folder, value("#field-slug") || "untitled");
+    setValue(`#${input.dataset.uploadTarget}`, url);
+    showMessage("图片上传成功，保存内容后会写入数据库。", "#save-status");
+  } catch (error) {
+    showMessage(errorMessage(error), "#save-status");
   }
-  event.target.value = "";
-});
+}
 
-renderList();
-selectProject(activeSlug);
+async function handleBlockUpload(input) {
+  const row = input.closest(".block-row");
+  const files = [...input.files];
+  if (!row || !files.length) return;
+  try {
+    const urls = await Promise.all(files.map((file) => uploadAsset(file, "projects", value("#field-slug") || "untitled")));
+    const field = row.querySelector('[data-field="url"]');
+    field.value = input.multiple ? urls.join("\n") : urls[0];
+    showMessage("模块图片上传成功，保存内容后会写入数据库。", "#save-status");
+  } catch (error) {
+    showMessage(errorMessage(error), "#save-status");
+  }
+}
+
+function bindEvents() {
+  $("#login-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    showMessage("正在登录…", "#login-message");
+    try {
+      const session = await signIn(value("#login-email"), value("#login-password"));
+      const admin = await requireAdmin(session.user.id);
+      if (!admin) throw new Error("当前账号不在 admin_users 管理员名单中。");
+      await enterCms(session);
+    } catch (error) {
+      showMessage(errorMessage(error), "#login-message");
+    }
+  });
+  $("#logout-button").addEventListener("click", async () => { await signOut(); toggleAuthView(false); });
+  $("#close-editor").addEventListener("click", () => { $("#editor-panel").hidden = true; });
+  $("#content-form").addEventListener("submit", saveCurrent);
+  $("#field-content").addEventListener("input", renderMarkdownPreview);
+  $("#add-block").addEventListener("click", () => $("#blocks-list").insertAdjacentHTML("beforeend", blockHtml({ id: newId(), type: "text" })));
+  document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => setPanel(button.dataset.view)));
+  document.querySelectorAll("[data-create]").forEach((button) => button.addEventListener("click", () => resetEditor(button.dataset.create)));
+  ["project", "knowledge", "resource"].forEach((kind) => { const prefix = kind === "project" ? "project" : kind; $(`#${prefix}-search`).addEventListener("input", renderLists); $(`#${prefix}-status-filter`).addEventListener("change", renderLists); });
+  document.addEventListener("click", (event) => {
+    const edit = event.target.closest("[data-edit-id]");
+    if (edit) { const list = edit.dataset.editKind === "project" ? state.projects : edit.dataset.editKind === "knowledge" ? state.knowledge : state.resources; resetEditor(edit.dataset.editKind, list.find((item) => item.id === edit.dataset.editId)); return; }
+    const remove = event.target.closest("[data-delete-id]");
+    if (remove) removeContent(remove.dataset.deleteKind, remove.dataset.deleteId);
+    if (event.target.matches("[data-remove-block]")) event.target.closest(".block-row").remove();
+    if (event.target.matches("[data-move-block]")) { const row = event.target.closest(".block-row"); const sibling = event.target.dataset.moveBlock === "up" ? row.previousElementSibling : row.nextElementSibling; if (sibling) event.target.dataset.moveBlock === "up" ? row.parentElement.insertBefore(row, sibling) : row.parentElement.insertBefore(sibling, row); }
+  });
+  document.addEventListener("dragstart", (event) => {
+    const row = event.target.closest(".block-row");
+    if (!row) return;
+    row.classList.add("is-dragging");
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", row.dataset.blockId);
+  });
+  document.addEventListener("dragover", (event) => {
+    if (event.target.closest(".block-row")) event.preventDefault();
+  });
+  document.addEventListener("drop", (event) => {
+    const target = event.target.closest(".block-row");
+    const draggedId = event.dataTransfer.getData("text/plain");
+    const dragged = document.querySelector(`.block-row[data-block-id="${CSS.escape(draggedId)}"]`);
+    if (!target || !dragged || target === dragged) return;
+    event.preventDefault();
+    const rect = target.getBoundingClientRect();
+    target.parentElement.insertBefore(dragged, event.clientY < rect.top + rect.height / 2 ? target : target.nextElementSibling);
+  });
+  document.addEventListener("dragend", (event) => event.target.closest(".block-row")?.classList.remove("is-dragging"));
+  document.addEventListener("change", (event) => { if (event.target.matches("[data-upload-target]")) handleUpload(event.target); if (event.target.matches("[data-block-upload]")) handleBlockUpload(event.target); if (event.target.matches('[data-field="type"]')) { const row = event.target.closest(".block-row"); row.querySelector('[data-block-upload]').multiple = event.target.value === "gallery"; } });
+}
+
+async function enterCms(session) {
+  toggleAuthView(true);
+  $("#admin-email").textContent = session.user.email || "管理员";
+  try { await reloadData(); } catch (error) { showMessage(errorMessage(error)); }
+}
+
+async function init() {
+  bindEvents();
+  try {
+    const session = await getCurrentSession();
+    if (!session) return toggleAuthView(false);
+    const admin = await requireAdmin(session.user.id);
+    if (!admin) throw new Error("当前账号不在 admin_users 管理员名单中。");
+    await enterCms(session);
+  } catch (error) {
+    toggleAuthView(false);
+    showMessage(errorMessage(error), "#login-message");
+  }
+}
+
+init();
