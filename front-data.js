@@ -12,10 +12,18 @@ function projectCard(project) {
 async function renderHomeProjects() {
   const grid = document.querySelector(".work-grid");
   if (!grid) return;
+  const fallbackProjects = [...grid.querySelectorAll(".work-card")].map((card) => ({
+    slug: new URL(card.href).searchParams.get("project"),
+    fallbackHtml: card.outerHTML,
+  }));
   try {
     const { data, error } = await readPublishedProjects({ featuredOnly: true });
-    if (error || !data?.length) return;
-    grid.innerHTML = data.map(projectCard).join("");
+    if (error) return;
+    const publishedProjects = Array.isArray(data) ? data : [];
+    const publishedSlugs = new Set(publishedProjects.map((project) => project.slug));
+    const defaultProjects = fallbackProjects.filter((project) => !publishedSlugs.has(project.slug));
+    const projects = [...publishedProjects, ...defaultProjects].slice(0, 8);
+    if (projects.length) grid.innerHTML = projects.map((project) => project.fallbackHtml || projectCard(project)).join("");
   } catch {
     // Keep the existing HTML cards as a visual fallback if Supabase is unavailable.
   }
