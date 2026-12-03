@@ -21,3 +21,13 @@ export async function readProjects() {
 export async function readArticles() {
   return supabase.from("articles").select("*").limit(5);
 }
+
+export async function readPublishedProjects({ featuredOnly = false } = {}) {
+  let query = supabase.from("projects").select("*").eq("status", "published").order("sort_order", { ascending: true, nullsFirst: false }).order("updated_at", { ascending: false });
+  if (featuredOnly) query = query.eq("is_featured", true);
+  return query;
+}
+
+export async function readProjectBySlug(slug) {
+  return supabase.from("projects").select("*").eq("slug", slug).eq("status", "published").maybeSingle();
+}
