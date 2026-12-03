@@ -19,6 +19,16 @@ const escapeHtml = (value = "") => String(value).replace(/[&<>'"]/g, (char) => (
 const splitList = (value) => value.split(",").map((item) => item.trim()).filter(Boolean);
 const newId = () => `block-${crypto.randomUUID()}`;
 const statusText = { draft: "草稿", published: "已发布", archived: "已下线" };
+const detailSections = [
+  ["overview", "01 / 项目概述"],
+  ["goals", "02 / 设计目标"],
+  ["research", "03 / 调研与分析"],
+  ["architecture", "04 / 信息架构"],
+  ["lowfi", "05 / 低保真原型"],
+  ["challenge", "06 / 设计难点与解决方案"],
+  ["visual", "07 / 视觉设计"],
+  ["results", "08 / 视图成果"],
+];
 
 function showMessage(message, target = "#global-message") {
   $(target).textContent = message || "";
@@ -124,7 +134,7 @@ function resetEditor(kind, item = {}) {
     setValue("#field-featured", String(Boolean(item.is_featured)));
     setValue("#field-cover-image", item.cover_image);
     setValue("#field-cover-alt", item.cover_alt);
-    renderBlocks(Array.isArray(item.content) ? item.content : []);
+    renderDetailSections(Array.isArray(item.content) ? item.content : []);
   } else {
     setValue("#field-article-cover", item.cover_image);
     if (kind === "knowledge") setValue("#field-content", item.content);
@@ -144,6 +154,25 @@ function resetEditor(kind, item = {}) {
 
 function renderBlocks(blocks) {
   $("#blocks-list").innerHTML = blocks.map((block) => blockHtml(block)).join("");
+}
+
+function renderDetailSections(content) {
+  const saved = new Map((Array.isArray(content) ? content : []).map((section) => [section.section, section]));
+  $("#detail-sections-list").innerHTML = detailSections.map(([key, label]) => {
+    const section = saved.get(key) || { id: `section-${key}`, section: key, title: label.replace(/^\d+\s*\/\s*/, ""), description: "", images: [] };
+    const urls = Array.isArray(section.images) ? section.images.map((image) => typeof image === "string" ? image : image.url).filter(Boolean).join("\n") : "";
+    return `<div class="detail-section-editor" data-section-key="${key}" data-section-id="${escapeHtml(section.id || `section-${key}`)}"><div class="section-label"><strong>${label}</strong><span class="admin-help">${key}</span></div><label>模块描述<textarea data-section-field="description" rows="4" placeholder="填写这一模块的文字说明">${escapeHtml(section.description || "")}</textarea></label><label>图片 URL（每行一张，可留空）<textarea data-section-field="images" rows="3" placeholder="https://...">${escapeHtml(urls)}</textarea></label><input type="file" accept="image/*" multiple data-detail-upload /><small>可一次选择多张图片，上传后 URL 会自动填入上方。</small></div>`;
+  }).join("");
+}
+
+function readDetailSections() {
+  return [...document.querySelectorAll(".detail-section-editor")].map((row) => {
+    const key = row.dataset.sectionKey;
+    const label = detailSections.find(([sectionKey]) => sectionKey === key)?.[1] || key;
+    const description = row.querySelector('[data-section-field="description"]').value.trim();
+    const urls = row.querySelector('[data-section-field="images"]').value.split("\n").map((url) => url.trim()).filter(Boolean);
+    return { id: row.dataset.sectionId, section: key, title: label.replace(/^\d+\s*\/\s*/, ""), description, images: urls.map((url, index) => ({ url, alt: `${label} ${index + 1}` })) };
+  });
 }
 
 function blockHtml(block = {}) {
@@ -180,7 +209,7 @@ function readForm() {
   const kind = state.editing.kind;
   const common = { title: value("#field-title").trim(), title_en: value("#field-title-en").trim(), slug: value("#field-slug").trim(), tags: splitList(value("#field-tags")), summary: value("#field-summary").trim(), status: value("#field-status"), sort_order: Number(value("#field-sort-order", 0)) || 0 };
   if (state.editing.id) common.id = state.editing.id;
-  if (kind === "project") return { ...common, category: value("#field-category").trim(), project_date: value("#field-project-date").trim(), role: value("#field-role").trim(), project_type: value("#field-project-type"), tools: splitList(value("#field-tools")), is_featured: value("#field-featured") === "true", cover_image: value("#field-cover-image").trim(), cover_alt: value("#field-cover-alt").trim(), content: readBlocks() };
+  if (kind === "project") return { ...common, category: value("#field-category").trim(), project_date: value("#field-project-date").trim(), role: value("#field-role").trim(), project_type: value("#field-project-type"), tools: splitList(value("#field-tools")), is_featured: value("#field-featured") === "true", cover_image: value("#field-cover-image").trim(), cover_alt: value("#field-cover-alt").trim(), content: readDetailSections() };
   const article = { ...common, category: kind, cover_image: value("#field-article-cover").trim() };
   if (kind === "knowledge") article.content = value("#field-content");
   if (kind === "resource") Object.assign(article, { resource_type: value("#field-resource-type").trim(), resource_source: value("#field-resource-source").trim(), is_free: value("#field-is-free") === "true", availability: value("#field-availability").trim(), resource_url: value("#field-resource-url").trim(), recommendation: value("#field-recommendation").trim() });
@@ -242,6 +271,21 @@ async function handleBlockUpload(input) {
   }
 }
 
+async function handleDetailUpload(input) {
+  const row = input.closest(".detail-section-editor");
+  const files = [...input.files];
+  if (!row || !files.length) return;
+  try {
+    const urls = await Promise.all(files.map((file) => uploadAsset(file, "projects", value("#field-slug") || "untitled")));
+    const field = row.querySelector('[data-section-field="images"]');
+    const current = field.value.split("\n").map((url) => url.trim()).filter(Boolean);
+    field.value = [...current, ...urls].join("\n");
+    showMessage(`${urls.length} 张模块图片上传成功，保存内容后会写入数据库。`, "#save-status");
+  } catch (error) {
+    showMessage(errorMessage(error), "#save-status");
+  }
+}
+
 function bindEvents() {
   $("#login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -291,7 +335,7 @@ function bindEvents() {
     target.parentElement.insertBefore(dragged, event.clientY < rect.top + rect.height / 2 ? target : target.nextElementSibling);
   });
   document.addEventListener("dragend", (event) => event.target.closest(".block-row")?.classList.remove("is-dragging"));
-  document.addEventListener("change", (event) => { if (event.target.matches("[data-upload-target]")) handleUpload(event.target); if (event.target.matches("[data-block-upload]")) handleBlockUpload(event.target); if (event.target.matches('[data-field="type"]')) { const row = event.target.closest(".block-row"); row.querySelector('[data-block-upload]').multiple = event.target.value === "gallery"; } });
+  document.addEventListener("change", (event) => { if (event.target.matches("[data-upload-target]")) handleUpload(event.target); if (event.target.matches("[data-block-upload]")) handleBlockUpload(event.target); if (event.target.matches("[data-detail-upload]")) handleDetailUpload(event.target); if (event.target.matches('[data-field="type"]')) { const row = event.target.closest(".block-row"); row.querySelector('[data-block-upload]').multiple = event.target.value === "gallery"; } });
 }
 
 async function enterCms(session) {
