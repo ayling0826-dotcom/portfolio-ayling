@@ -211,8 +211,14 @@ function readBlocks() {
 
 function renderMarkdownPreview() {
   const source = value("#field-content");
-  const html = escapeHtml(source).replace(/^### (.*)$/gm, "<h3>$1</h3>").replace(/^## (.*)$/gm, "<h2>$1</h2>").replace(/^# (.*)$/gm, "<h1>$1</h1>").replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br />");
-  $("#markdown-preview-content").innerHTML = source ? `<p>${html}</p>` : "<span>输入 Markdown 后这里会显示预览。</span>";
+  const inline = (value) => value.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  const html = escapeHtml(source).split(/\r?\n/).map((line) => {
+    if (/^###\s+/.test(line)) return `<h3>${inline(line.replace(/^###\s+/, ""))}</h3>`;
+    if (/^##\s+/.test(line)) return `<h2>${inline(line.replace(/^##\s+/, ""))}</h2>`;
+    if (/^#\s+/.test(line)) return `<h1>${inline(line.replace(/^#\s+/, ""))}</h1>`;
+    return line.trim() ? `<p>${inline(line)}</p>` : "";
+  }).join("");
+  $("#markdown-preview-content").innerHTML = source ? html : "<span>输入 Markdown 后这里会显示预览。</span>";
 }
 
 function currentItem() {

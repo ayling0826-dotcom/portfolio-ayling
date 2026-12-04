@@ -38,7 +38,8 @@ export async function readPublishedArticleBySlug(slug, category = "knowledge") {
     .from("articles")
     .select("*")
     .eq("slug", slug)
-    .eq("status", "published");
+    .eq("status", "published")
+    .limit(1);
   if (category) query = query.eq("category", category);
   return query.maybeSingle();
 }
