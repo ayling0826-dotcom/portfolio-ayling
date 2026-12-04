@@ -22,6 +22,27 @@ export async function readArticles() {
   return supabase.from("articles").select("*").limit(5);
 }
 
+export async function readPublishedArticles({ category = "knowledge" } = {}) {
+  let query = supabase
+    .from("articles")
+    .select("*")
+    .eq("status", "published")
+    .order("sort_order", { ascending: true, nullsFirst: false })
+    .order("updated_at", { ascending: false });
+  if (category) query = query.eq("category", category);
+  return query;
+}
+
+export async function readPublishedArticleBySlug(slug, category = "knowledge") {
+  let query = supabase
+    .from("articles")
+    .select("*")
+    .eq("slug", slug)
+    .eq("status", "published");
+  if (category) query = query.eq("category", category);
+  return query.maybeSingle();
+}
+
 export async function readPublishedProjects({ featuredOnly = false } = {}) {
   let query = supabase.from("projects").select("*").eq("status", "published").order("sort_order", { ascending: true, nullsFirst: false }).order("updated_at", { ascending: false });
   if (featuredOnly) query = query.eq("is_featured", true);

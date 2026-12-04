@@ -1,3 +1,5 @@
+import { readPublishedArticleBySlug } from "./supabase-client.js";
+
 const methodArticles = {
   "valuable-design": ["DESIGN THINKING", "如何做出更有价值的设计？"],
   "efficient-workflow": ["WORKFLOW", "设计师的高效工作流：从混乱到有序"],
@@ -14,7 +16,26 @@ const methodArticles = {
   validate: ["PROCESS 05", "验证优化：用数据验证效果"],
 };
 
-const currentArticle = methodArticles[new URLSearchParams(window.location.search).get("article")] || methodArticles["valuable-design"];
+const articleSlug = new URLSearchParams(window.location.search).get("article");
+const currentArticle = methodArticles[articleSlug] || methodArticles["valuable-design"];
 document.querySelector("#article-type").textContent = currentArticle[0];
 document.querySelector("#article-title").textContent = currentArticle[1];
 document.title = `${currentArticle[1]} - Ayling`;
+
+async function loadArticle() {
+  if (!articleSlug) return;
+  try {
+    const { data, error } = await readPublishedArticleBySlug(articleSlug, "knowledge");
+    if (error || !data) return;
+    document.querySelector("#article-type").textContent = String((Array.isArray(data.tags) && data.tags[0]) || "DESIGN THINKING").toUpperCase();
+    document.querySelector("#article-title").textContent = data.title || currentArticle[1];
+    document.querySelector("#article-meta").textContent = data.updated_at ? `${new Intl.DateTimeFormat("zh-CN").format(new Date(data.updated_at))}　·　文章` : "文章";
+    document.querySelector("#article-lede").textContent = data.summary || data.content?.split("\n").find(Boolean) || "";
+    if (data.cover_image) document.querySelector("#article-cover").style.backgroundImage = `url("${data.cover_image}")`;
+    document.title = `${data.title || currentArticle[1]} - Ayling`;
+  } catch {
+    // Keep the static article fallback when Supabase is unavailable.
+  }
+}
+
+loadArticle();

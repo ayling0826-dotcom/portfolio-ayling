@@ -1,7 +1,8 @@
-import { readProjectBySlug, readPublishedProjects } from "./supabase-client.js";
+import { readProjectBySlug, readPublishedArticles, readPublishedProjects } from "./supabase-client.js";
 
 const escapeHtml = (value = "") => String(value).replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
 const listValue = (value) => Array.isArray(value) ? value : value ? [value] : [];
+const formatArticleDate = (value) => value ? new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)).replace(/\//g, "-") : "";
 
 function projectCard(project) {
   const tags = listValue(project.tags);
@@ -85,5 +86,30 @@ async function renderProjectDetail() {
   }
 }
 
+async function renderKnowledgeArticles() {
+  const grid = document.querySelector("#articles");
+  if (!grid) return;
+  const fallbackCards = [...grid.querySelectorAll(".article-card")];
+  try {
+    const { data, error } = await readPublishedArticles({ category: "knowledge" });
+    if (error || !Array.isArray(data) || !data.length) return;
+    const articles = new Map(data.map((article) => [article.slug, article]));
+    grid.innerHTML = fallbackCards.map((fallback) => {
+      const slug = new URL(fallback.href).searchParams.get("article");
+      const article = articles.get(slug);
+      if (!article) return fallback.outerHTML;
+      const image = fallback.querySelector(".article-image");
+      const imageClass = image?.className || "article-image";
+      const coverStyle = article.cover_image ? ` style="background-image:url('${escapeHtml(article.cover_image)}')"` : "";
+      const label = escapeHtml(listValue(article.tags)[0] || "设计思考");
+      const date = formatArticleDate(article.updated_at || article.created_at);
+      return `<a class="article-card" href="./method-article.html?article=${encodeURIComponent(article.slug)}"><div class="${escapeHtml(imageClass)}"${coverStyle}></div><div class="article-copy"><span>${label}</span><h3>${escapeHtml(article.title)}</h3><small>${date}</small><b>↗</b></div></a>`;
+    }).join("");
+  } catch {
+    // Keep the four static cards when Supabase is unavailable.
+  }
+}
+
 if (document.querySelector(".work-grid")) renderHomeProjects();
 if (document.querySelector("#project-title")) renderProjectDetail();
+if (document.querySelector("#articles")) renderKnowledgeArticles();
