@@ -10,7 +10,9 @@
 .cover-ribbon { position: absolute; right: 14%; top: -22%; width: 42%; height: 145%; border: 2px solid rgba(219,194,255,.84); border-radius: 50%; transform: rotate(28deg); box-shadow: 0 0 35px rgba(131,76,255,.48); }
 .article-content { padding-top: 52px; }
 .article-lede { color: #f1eef8; font-size: 22px; line-height: 1.7; }
+.article-content h1 { margin: 48px 0 16px; font-size: 34px; line-height: 1.25; }
 .article-content h2 { margin: 48px 0 14px; font-size: 27px; }
+.article-content h3 { margin: 36px 0 12px; color: #e7ddff; font-size: 21px; line-height: 1.4; }
 .article-content p { color: var(--muted); font-size: 16px; line-height: 2; }
 .article-content blockquote { margin: 42px 0; padding: 22px 26px; border-left: 3px solid #9b5cff; background: rgba(117,72,255,.1); color: #e7ddff; font-size: 20px; line-height: 1.7; }
 .article-next { display: inline-flex; margin-top: 22px; color: #ae7aff; font-weight: 700; }

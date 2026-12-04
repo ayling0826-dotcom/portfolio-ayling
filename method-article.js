@@ -1,14 +1,17 @@
 import { readPublishedArticleBySlug } from "./supabase-client.js";
 
 const escapeHtml = (value = "") => String(value).replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
-const renderMarkdown = (source = "") => escapeHtml(source)
-  .replace(/^### (.*)$/gm, "<h3>$1</h3>")
-  .replace(/^## (.*)$/gm, "<h2>$1</h2>")
-  .replace(/^# (.*)$/gm, "<h2>$1</h2>")
+const renderInlineMarkdown = (value) => value
   .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-  .replace(/`([^`]+)`/g, "<code>$1</code>")
-  .split(/\n\s*\n/)
-  .map((block) => /^<h[23]>/.test(block.trim()) ? block : `<p>${block.replace(/\n/g, "<br />")}</p>`)
+  .replace(/`([^`]+)`/g, "<code>$1</code>");
+const renderMarkdown = (source = "") => escapeHtml(source)
+  .split(/\r?\n/)
+  .map((line) => {
+    if (/^###\s+/.test(line)) return `<h3>${renderInlineMarkdown(line.replace(/^###\s+/, ""))}</h3>`;
+    if (/^##\s+/.test(line)) return `<h2>${renderInlineMarkdown(line.replace(/^##\s+/, ""))}</h2>`;
+    if (/^#\s+/.test(line)) return `<h1>${renderInlineMarkdown(line.replace(/^#\s+/, ""))}</h1>`;
+    return line.trim() ? `<p>${renderInlineMarkdown(line)}</p>` : "";
+  })
   .join("");
 
 const methodArticles = {
