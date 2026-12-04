@@ -30,12 +30,24 @@ const detailSections = [
   ["results", "08 / 视图成果"],
 ];
 
-function showMessage(message, target = "#global-message") {
-  $(target).textContent = message || "";
+function showMessage(message, target = "#global-message", tone = "") {
+  const element = $(target);
+  element.textContent = message || "";
+  element.classList.toggle("is-error", tone === "error");
+  element.classList.toggle("is-success", tone === "success");
 }
 
 function errorMessage(error) {
-  return error?.message || error?.details || "操作失败，请稍后重试。";
+  const message = error?.message || error?.details || "操作失败，请稍后重试。";
+  if (/invalid login credentials/i.test(message)) return "邮箱或密码不正确，请检查后重试。";
+  if (/permission denied for table admin_users/i.test(message)) return "登录成功，但管理员表没有开放给已登录用户读取。请在 Supabase 执行 admin_users 的 authenticated SELECT 权限和 RLS 策略。";
+  if (/failed to fetch|networkerror|load failed/i.test(message)) return "无法连接 Supabase，请检查网络、Project URL 和发布密钥配置。";
+  if (/email not confirmed/i.test(message)) return "这个邮箱还没有完成验证，请先在 Supabase Auth 中确认邮箱。";
+  return message;
+}
+
+function showError(error, target = "#global-message") {
+  showMessage(errorMessage(error), target, "error");
 }
 
 function toggleAuthView(isAuthenticated) {
@@ -289,6 +301,8 @@ async function handleDetailUpload(input) {
 function bindEvents() {
   $("#login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    const button = event.currentTarget.querySelector("button[type=submit]");
+    button.disabled = true;
     showMessage("正在登录…", "#login-message");
     try {
       const session = await signIn(value("#login-email"), value("#login-password"));
@@ -296,7 +310,9 @@ function bindEvents() {
       if (!admin) throw new Error("当前账号不在 admin_users 管理员名单中。");
       await enterCms(session);
     } catch (error) {
-      showMessage(errorMessage(error), "#login-message");
+      showError(error, "#login-message");
+    } finally {
+      button.disabled = false;
     }
   });
   $("#logout-button").addEventListener("click", async () => { await signOut(); toggleAuthView(false); });
@@ -341,7 +357,7 @@ function bindEvents() {
 async function enterCms(session) {
   toggleAuthView(true);
   $("#admin-email").textContent = session.user.email || "管理员";
-  try { await reloadData(); } catch (error) { showMessage(errorMessage(error)); }
+  try { await reloadData(); } catch (error) { showError(error); }
 }
 
 async function init() {
@@ -354,7 +370,7 @@ async function init() {
     await enterCms(session);
   } catch (error) {
     toggleAuthView(false);
-    showMessage(errorMessage(error), "#login-message");
+    showError(error, "#login-message");
   }
 }
 
