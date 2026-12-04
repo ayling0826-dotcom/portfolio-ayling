@@ -104,6 +104,8 @@ async function reloadData() {
 }
 
 function setPanel(name) {
+  document.body.dataset.activePanel = name;
+  document.body.classList.remove("is-editor");
   document.querySelectorAll("[data-panel]").forEach((panel) => panel.classList.toggle("is-visible", panel.dataset.panel === name));
   document.querySelectorAll("[data-view]").forEach((button) => button.classList.toggle("is-active", button.dataset.view === name));
   $("#editor-panel").hidden = true;
@@ -121,6 +123,7 @@ function resetEditor(kind, item = {}) {
   state.editing = { kind, id: item.id || null };
   setPanel(kind === "project" ? "projects" : kind === "knowledge" ? "knowledge" : "resources");
   $("#editor-panel").hidden = false;
+  document.body.classList.add("is-editor");
   $("#editor-panel").scrollIntoView({ behavior: "smooth", block: "start" });
   $("#editor-overline").textContent = kind === "project" ? "PROJECT EDITOR" : kind === "knowledge" ? "KNOWLEDGE EDITOR" : "RESOURCE EDITOR";
   $("#editor-title").textContent = item.id ? `编辑：${item.title}` : `新增${kind === "project" ? "作品" : kind === "knowledge" ? "知识文章" : "资源"}`;
@@ -250,6 +253,7 @@ async function removeContent(kind, id) {
     else await deleteArticle(id);
     await reloadData();
     $("#editor-panel").hidden = true;
+    document.body.classList.remove("is-editor");
     showMessage("内容已删除。", "#global-message");
   } catch (error) {
     showMessage(errorMessage(error));
@@ -316,7 +320,7 @@ function bindEvents() {
     }
   });
   $("#logout-button").addEventListener("click", async () => { await signOut(); toggleAuthView(false); });
-  $("#close-editor").addEventListener("click", () => { $("#editor-panel").hidden = true; });
+  $("#close-editor").addEventListener("click", () => { $("#editor-panel").hidden = true; document.body.classList.remove("is-editor"); });
   $("#content-form").addEventListener("submit", saveCurrent);
   $("#field-content").addEventListener("input", renderMarkdownPreview);
   $("#add-block").addEventListener("click", () => $("#blocks-list").insertAdjacentHTML("beforeend", blockHtml({ id: newId(), type: "text" })));
