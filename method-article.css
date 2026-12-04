@@ -5,6 +5,8 @@
 .article-main h1 { max-width: 760px; margin: 0; font-size: clamp(42px, 6vw, 74px); line-height: 1.08; }
 .article-meta { color: var(--muted); font-size: 13px; }
 .article-cover { position: relative; height: 330px; margin-top: 40px; overflow: hidden; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; background: radial-gradient(circle at 50% 35%, rgba(172,135,255,.7), transparent 17%), linear-gradient(145deg, #271d55, #121321 62%, #4a2aa6); }
+.article-cover.has-cover { background-position: center; background-size: cover; background-repeat: no-repeat; }
+.article-cover.has-cover .cover-ribbon { display: none; }
 .cover-ribbon { position: absolute; right: 14%; top: -22%; width: 42%; height: 145%; border: 2px solid rgba(219,194,255,.84); border-radius: 50%; transform: rotate(28deg); box-shadow: 0 0 35px rgba(131,76,255,.48); }
 .article-content { padding-top: 52px; }
 .article-lede { color: #f1eef8; font-size: 22px; line-height: 1.7; }

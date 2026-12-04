@@ -1,5 +1,16 @@
 import { readPublishedArticleBySlug } from "./supabase-client.js";
 
+const escapeHtml = (value = "") => String(value).replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
+const renderMarkdown = (source = "") => escapeHtml(source)
+  .replace(/^### (.*)$/gm, "<h3>$1</h3>")
+  .replace(/^## (.*)$/gm, "<h2>$1</h2>")
+  .replace(/^# (.*)$/gm, "<h2>$1</h2>")
+  .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+  .replace(/`([^`]+)`/g, "<code>$1</code>")
+  .split(/\n\s*\n/)
+  .map((block) => /^<h[23]>/.test(block.trim()) ? block : `<p>${block.replace(/\n/g, "<br />")}</p>`)
+  .join("");
+
 const methodArticles = {
   "valuable-design": ["DESIGN THINKING", "如何做出更有价值的设计？"],
   "efficient-workflow": ["WORKFLOW", "设计师的高效工作流：从混乱到有序"],
@@ -31,7 +42,12 @@ async function loadArticle() {
     document.querySelector("#article-title").textContent = data.title || currentArticle[1];
     document.querySelector("#article-meta").textContent = data.updated_at ? `${new Intl.DateTimeFormat("zh-CN").format(new Date(data.updated_at))}　·　文章` : "文章";
     document.querySelector("#article-lede").textContent = data.summary || data.content?.split("\n").find(Boolean) || "";
-    if (data.cover_image) document.querySelector("#article-cover").style.backgroundImage = `url("${data.cover_image}")`;
+    if (data.cover_image) {
+      const cover = document.querySelector("#article-cover");
+      cover.classList.add("has-cover");
+      cover.style.backgroundImage = `url("${String(data.cover_image).replace(/"/g, "\\\"")}")`;
+    }
+    if (data.content) document.querySelector(".article-content").innerHTML = renderMarkdown(data.content);
     document.title = `${data.title || currentArticle[1]} - Ayling`;
   } catch {
     // Keep the static article fallback when Supabase is unavailable.

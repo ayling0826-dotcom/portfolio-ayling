@@ -168,6 +168,8 @@
 .article-card { display: grid; grid-template-columns: 37% 1fr; min-height: 150px; overflow: hidden; border: 1px solid rgba(255,255,255,.1); border-radius: 9px; background: linear-gradient(145deg, rgba(27,28,41,.95), rgba(18,19,28,.95)); transition: transform .18s ease, border-color .18s ease; }
 .article-card:hover { border-color: rgba(153,98,255,.55); transform: translateY(-4px); }
 .article-image { min-height: 150px; background-color: #39305d; }
+.article-image.has-cover { background-position: center; background-size: cover; background-repeat: no-repeat; }
+.article-image.has-cover::before, .article-image.has-cover::after { display: none; }
 .article-architecture { background: linear-gradient(145deg, #c3b3ff, #403273 58%, #10111c); clip-path: polygon(0 0,100% 0,100% 100%,0 100%); }
 .article-architecture::after { display: block; width: 58%; height: 100%; margin-left: 18%; content: ""; background: linear-gradient(110deg, #2d2c55, #b5a4fa 52%, #15152b); clip-path: polygon(18% 100%, 34% 12%, 62% 0, 100% 100%); }
 .article-facets { background: linear-gradient(135deg, #24213e 0 24%, #aea8cc 25% 45%, #4f4b79 46% 67%, #18182a 68%); }
