@@ -396,6 +396,7 @@ svg {
   gap: 8px;
   color: rgba(255, 255, 255, 0.72);
   transform: translateX(-50%);
+  transition: color 180ms ease, filter 180ms ease, transform 180ms ease;
 }
 
 .scroll-cue span {
@@ -404,6 +405,7 @@ svg {
   height: 38px;
   border: 2px solid currentColor;
   border-radius: 20px;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .scroll-cue span::before {
@@ -416,11 +418,46 @@ svg {
   content: "";
   background: currentColor;
   transform: translateX(-50%);
+  transition: background 180ms ease, transform 180ms ease;
 }
 
 .scroll-cue svg {
   width: 16px;
   height: 16px;
+  transition: transform 180ms ease;
+}
+
+.scroll-cue:hover,
+.scroll-cue:focus-visible {
+  color: #ffffff;
+  filter: drop-shadow(0 0 12px rgba(151, 96, 255, 0.72));
+  transform: translate(-50%, -4px);
+}
+
+.scroll-cue:hover span,
+.scroll-cue:focus-visible span {
+  border-color: #a978ff;
+  box-shadow: 0 0 0 4px rgba(151, 96, 255, 0.12), 0 0 18px rgba(151, 96, 255, 0.42);
+}
+
+.scroll-cue:hover span::before,
+.scroll-cue:focus-visible span::before {
+  background: #a978ff;
+  transform: translate(-50%, 10px);
+}
+
+.scroll-cue:hover svg,
+.scroll-cue:focus-visible svg {
+  transform: translateY(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-cue,
+  .scroll-cue span,
+  .scroll-cue span::before,
+  .scroll-cue svg {
+    transition: none;
+  }
 }
 
 .section,
