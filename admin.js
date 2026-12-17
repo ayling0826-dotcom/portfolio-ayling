@@ -29,6 +29,24 @@ const detailSections = [
   ["visual", "07 / 视觉设计"],
   ["results", "08 / 视图成果"],
 ];
+const detailCardDefaults = {
+  goals: [
+    { title: "提升品牌形象", subtitle: "传递国际化调性", icon: "" },
+    { title: "提高注册转化", subtitle: "引导用户完成参展", icon: "" },
+    { title: "优化信息架构", subtitle: "快速获取核心信息", icon: "" },
+  ],
+  research: [
+    { title: "用户需求", subtitle: "", icon: "", items: ["快速获取展会信息", "便捷完成参展注册", "多语言切换与本地化体验"] },
+    { title: "业务目标", subtitle: "", icon: "", items: ["提升国际市场影响力", "增加海外外参展商数量", "提高官网转化率"] },
+  ],
+};
+
+function getDetailCardDefaults(sectionKey) {
+  return (detailCardDefaults[sectionKey] || []).map((card) => ({
+    ...card,
+    items: Array.isArray(card.items) ? [...card.items] : undefined,
+  }));
+}
 
 function showMessage(message, target = "#global-message", tone = "") {
   const element = $(target);
@@ -176,7 +194,10 @@ function renderDetailSections(content) {
   $("#detail-sections-list").innerHTML = detailSections.map(([key, label]) => {
     const section = saved.get(key) || { id: `section-${key}`, section: key, title: label.replace(/^\d+\s*\/\s*/, ""), description: "", images: [] };
     const urls = Array.isArray(section.images) ? section.images.map((image) => typeof image === "string" ? image : image.url).filter(Boolean).join("\n") : "";
-    return `<div class="detail-section-editor" data-section-key="${key}" data-section-id="${escapeHtml(section.id || `section-${key}`)}"><div class="section-label"><strong>${label}</strong><span class="admin-help">${key}</span></div><label>模块描述<textarea data-section-field="description" rows="4" placeholder="填写这一模块的文字说明">${escapeHtml(section.description || "")}</textarea></label><label>图片 URL（每行一张，可留空）<textarea data-section-field="images" rows="3" placeholder="https://...">${escapeHtml(urls)}</textarea></label><input type="file" accept="image/*" multiple data-detail-upload /><small>可一次选择多张图片，上传后 URL 会自动填入上方。</small></div>`;
+    const cardDefaults = getDetailCardDefaults(key);
+    const cards = cardDefaults.map((fallback, index) => ({ ...fallback, ...(Array.isArray(section.cards) ? section.cards[index] || {} : {}) }));
+    const cardsHtml = cards.length ? `<div class="detail-cards-editor"><div class="section-label"><strong>卡片内容</strong><span class="admin-help">可上传图标并编辑标题、副标题</span></div>${cards.map((card, index) => `<div class="detail-card-editor" data-card-index="${index}" data-card-items="${escapeHtml(JSON.stringify(card.items || []))}"><strong class="detail-card-number">卡片 ${index + 1}</strong><div class="form-grid"><label>Icon URL<input data-card-field="icon" value="${escapeHtml(card.icon || "")}" placeholder="留空使用默认图标" /><input type="file" accept="image/*" data-detail-card-icon-upload /><small>可上传图片替换默认图标。</small></label><label>Title<input data-card-field="title" value="${escapeHtml(card.title || "")}" /></label></div><label>Subtitle<input data-card-field="subtitle" value="${escapeHtml(card.subtitle || "")}" /></label></div>`).join("")}</div>` : "";
+    return `<div class="detail-section-editor" data-section-key="${key}" data-section-id="${escapeHtml(section.id || `section-${key}`)}"><div class="section-label"><strong>${label}</strong><span class="admin-help">${key}</span></div><label>模块描述<textarea data-section-field="description" rows="4" placeholder="填写这一模块的文字说明">${escapeHtml(section.description || "")}</textarea></label>${cardsHtml}<label>图片 URL（每行一张，可留空）<textarea data-section-field="images" rows="3" placeholder="https://...">${escapeHtml(urls)}</textarea></label><input type="file" accept="image/*" multiple data-detail-upload /><small>可一次选择多张图片，上传后 URL 会自动填入上方。</small></div>`;
   }).join("");
 }
 
@@ -186,7 +207,18 @@ function readDetailSections() {
     const label = detailSections.find(([sectionKey]) => sectionKey === key)?.[1] || key;
     const description = row.querySelector('[data-section-field="description"]').value.trim();
     const urls = row.querySelector('[data-section-field="images"]').value.split("\n").map((url) => url.trim()).filter(Boolean);
-    return { id: row.dataset.sectionId, section: key, title: label.replace(/^\d+\s*\/\s*/, ""), description, images: urls.map((url, index) => ({ url, alt: `${label} ${index + 1}` })) };
+    const cards = [...row.querySelectorAll(".detail-card-editor")].map((cardRow) => {
+      let items = [];
+      try { items = JSON.parse(cardRow.dataset.cardItems || "[]"); } catch { items = []; }
+      const card = {
+        title: cardRow.querySelector('[data-card-field="title"]').value.trim(),
+        subtitle: cardRow.querySelector('[data-card-field="subtitle"]').value.trim(),
+        icon: cardRow.querySelector('[data-card-field="icon"]').value.trim(),
+      };
+      if (items.length) card.items = items;
+      return card;
+    });
+    return { id: row.dataset.sectionId, section: key, title: label.replace(/^\d+\s*\/\s*/, ""), description, ...(cards.length ? { cards } : {}), images: urls.map((url, index) => ({ url, alt: `${label} ${index + 1}` })) };
   });
 }
 
@@ -308,6 +340,19 @@ async function handleDetailUpload(input) {
   }
 }
 
+async function handleDetailCardIconUpload(input) {
+  const row = input.closest(".detail-card-editor");
+  const file = input.files[0];
+  if (!row || !file) return;
+  try {
+    const url = await uploadAsset(file, "projects", value("#field-slug") || "untitled");
+    row.querySelector('[data-card-field="icon"]').value = url;
+    showMessage("卡片图标上传成功，保存内容后会写入数据库。", "#save-status");
+  } catch (error) {
+    showMessage(errorMessage(error), "#save-status");
+  }
+}
+
 function bindEvents() {
   $("#login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -361,7 +406,7 @@ function bindEvents() {
     target.parentElement.insertBefore(dragged, event.clientY < rect.top + rect.height / 2 ? target : target.nextElementSibling);
   });
   document.addEventListener("dragend", (event) => event.target.closest(".block-row")?.classList.remove("is-dragging"));
-  document.addEventListener("change", (event) => { if (event.target.matches("[data-upload-target]")) handleUpload(event.target); if (event.target.matches("[data-block-upload]")) handleBlockUpload(event.target); if (event.target.matches("[data-detail-upload]")) handleDetailUpload(event.target); if (event.target.matches('[data-field="type"]')) { const row = event.target.closest(".block-row"); row.querySelector('[data-block-upload]').multiple = event.target.value === "gallery"; } });
+  document.addEventListener("change", (event) => { if (event.target.matches("[data-upload-target]")) handleUpload(event.target); if (event.target.matches("[data-block-upload]")) handleBlockUpload(event.target); if (event.target.matches("[data-detail-upload]")) handleDetailUpload(event.target); if (event.target.matches("[data-detail-card-icon-upload]")) handleDetailCardIconUpload(event.target); if (event.target.matches('[data-field="type"]')) { const row = event.target.closest(".block-row"); row.querySelector('[data-block-upload]').multiple = event.target.value === "gallery"; } });
 }
 
 async function enterCms(session) {

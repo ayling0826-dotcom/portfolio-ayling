@@ -23,6 +23,31 @@ function renderSectionImages(selector, section) {
   return true;
 }
 
+const defaultCardIcons = {
+  goals: [
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M4 12h16M12 4a13 13 0 0 1 0 16M12 4a13 13 0 0 0 0 16" /></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 18 5-5 3 2 6-8" /><path d="M15 7h4v4" /></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></svg>',
+  ],
+  research: [
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="10" r="2.5" /><path d="M3 21a6 6 0 0 1 12 0M14 21a5 5 0 0 1 7 0" /></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" /><path d="m17 7 4-4M16 8l5-5" /></svg>',
+  ],
+};
+
+function renderDetailCards(selector, section, sectionKey) {
+  const container = document.querySelector(selector);
+  const cards = Array.isArray(section?.cards) ? section.cards.filter((card) => card && (card.title || card.subtitle || card.icon)) : [];
+  if (!container || !cards.length) return false;
+  container.innerHTML = cards.map((card, index) => {
+    const icon = card.icon ? `<img class="mini-card-icon" src="${escapeHtml(card.icon)}" alt="" loading="lazy" />` : (defaultCardIcons[sectionKey]?.[index] || "");
+    const subtitle = card.subtitle ? `<span>${escapeHtml(card.subtitle)}</span>` : "";
+    const items = Array.isArray(card.items) && card.items.length ? `<ul>${card.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : "";
+    return `<div class="mini-card">${icon}<strong>${escapeHtml(card.title || "")}</strong>${subtitle}${items}</div>`;
+  }).join("");
+  return true;
+}
+
 async function renderHomeProjects() {
   const grid = document.querySelector(".work-grid");
   if (!grid) return;
@@ -76,6 +101,8 @@ async function renderProjectDetail() {
     renderSectionImages("#project-overview-images", sections.get("overview"));
     renderSectionImages("#project-goals-images", sections.get("goals"));
     renderSectionImages("#project-research-images", sections.get("research"));
+    renderDetailCards("#project-goal-cards", sections.get("goals"), "goals");
+    renderDetailCards("#project-research-cards", sections.get("research"), "research");
     if (renderSectionImages("#project-architecture-image", sections.get("architecture"))) document.querySelector(".flow-map").hidden = true;
     if (renderSectionImages("#project-lowfi-images", sections.get("lowfi"))) document.querySelector("#project-wireframes").hidden = true;
     if (renderSectionImages("#project-highfi-images", sections.get("visual"))) { document.querySelector("#project-device-fallback").hidden = true; document.querySelector("#project-visual-fallback").hidden = true; }

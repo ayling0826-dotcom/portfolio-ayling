@@ -331,6 +331,31 @@
   color: #686275;
   line-height: 1.6;
 }
+.admin-page:has(#cms-view:not([hidden])) .detail-cards-editor {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #d8d2e5;
+}
+.admin-page:has(#cms-view:not([hidden])) .detail-cards-editor > .section-label {
+  margin: 0 0 12px;
+}
+.admin-page:has(#cms-view:not([hidden])) .detail-card-editor {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid #d8d2e5;
+  border-radius: 10px;
+  background: #fff;
+}
+.admin-page:has(#cms-view:not([hidden])) .detail-card-number {
+  display: block;
+  margin-bottom: 4px;
+  color: #292736;
+  font-size: 13px;
+  font-weight: 600;
+}
+.admin-page:has(#cms-view:not([hidden])) .detail-card-editor label {
+  margin-top: 12px;
+}
 .admin-page:has(#cms-view:not([hidden])) input[type="file"] {
   display: block;
   width: 100%;

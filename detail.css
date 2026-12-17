@@ -293,11 +293,18 @@
 }
 
 .mini-card svg,
+.mini-card-icon,
 .metric-grid svg {
   width: 30px;
   height: 30px;
   margin-bottom: 20px;
   color: var(--purple-hot);
+}
+
+.mini-card-icon {
+  display: block;
+  object-fit: contain;
+  object-position: center;
 }
 
 .mini-card strong,
